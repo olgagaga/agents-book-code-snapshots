@@ -19,10 +19,10 @@ chain: list[Provider] = []
 if os.environ.get("ANTHROPIC_API_KEY"):
     chain.append(AnthropicProvider())
 if os.environ.get("OPENAI_API_KEY"):
-    chain.append(OpenAIProvider(model="gpt-5"))
+    chain.append(OpenAIProvider(model="gpt-5.6-terra", reasoning_effort="none"))
 if os.environ.get("GEMINI_API_KEY"):
     chain.append(OpenAIProvider(
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         api_key=os.environ["GEMINI_API_KEY"],
         base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
     ))
@@ -61,7 +61,8 @@ def _drain_user_lines() -> list[str]:
         except queue.Empty:
             break
         if item is None:
-            continue
+            _stdin_q.put(None)
+            break
         if item.strip():
             lines.append(item.strip())
     return lines
@@ -78,8 +79,11 @@ def chat(provider: Provider | None = None) -> None:
     messages: list[dict] = []
     print("chat — Ctrl-D or empty line to exit\n")
     while True:
-        line = _next_user_line("you: ")
-        if line is None:                                    # EOF: stdin closed
+        try:
+            line = _next_user_line("you: ")
+        except KeyboardInterrupt:                           # Ctrl-C at the prompt
+            line = None
+        if line is None:                                    # Ctrl-C or end of input
             print()
             break
         user_input = line.strip()

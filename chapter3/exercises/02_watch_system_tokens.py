@@ -17,7 +17,7 @@ import dotenv
 dotenv.load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 
 SMALL_PROMPT = "You are a concise, direct assistant.\n"
 
@@ -30,11 +30,11 @@ LARGE_PROMPT = (
 def ask(system: str, prompt: str) -> int:
     response = client.messages.create(
         model=MODEL,
-        max_tokens=256,
+        max_tokens=4096,
         system=system,
         messages=[{"role": "user", "content": prompt}],
     )
-    print(response.content[0].text.strip())
+    print("".join(block.text for block in response.content if block.type == "text").strip())
     print(f"   usage: input={response.usage.input_tokens}, output={response.usage.output_tokens}")
     return response.usage.input_tokens
 
@@ -53,4 +53,4 @@ if __name__ == "__main__":
     print("--- projection over 100 turns ---")
     print(f"extra input tokens per turn:   {delta}")
     print(f"extra input tokens (100 turns): {delta * 100:,}")
-    print("Chapter 4 makes this ~10x cheaper with prompt caching.")
+    print("Chapter 4 makes this ~20x cheaper with prompt caching.")

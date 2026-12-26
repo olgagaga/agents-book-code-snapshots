@@ -1,7 +1,7 @@
 """Exercise 5: Force a cache hit.
 
-Pad the system prompt above the model's minimum cacheable size (4,096
-tokens for Opus 4.7) and re-run the multi-turn conversation. The first
+Pad the system prompt well above the model's minimum cacheable size (512
+tokens for Opus 5.6) and re-run the multi-turn conversation. The first
 turn should report a non-zero `cache_creation_input_tokens`; every turn
 within the next five minutes should report `cache_read_input_tokens`
 close to that number.
@@ -19,9 +19,9 @@ import dotenv
 dotenv.load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 
-# A 30-word sentence repeated until comfortably above the 4,096-token floor.
+# A 30-word sentence repeated until far above the 512-token floor.
 # ~6,000 tokens at the rule of thumb of 4 chars / token.
 HANDBOOK = (
     "The Westwind Project is a long-running internal initiative whose "
@@ -57,7 +57,7 @@ def turn(messages: list[dict], question: str) -> None:
     chunks: list[str] = []
     with client.messages.stream(
         model=MODEL,
-        max_tokens=200,
+        max_tokens=4096,
         system=SYSTEM,
         messages=messages,
     ) as stream:

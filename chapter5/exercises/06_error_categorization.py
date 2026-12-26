@@ -5,10 +5,10 @@ from context-window-exceeded errors from generic transient errors. This
 file lifts that idea into a small enum and a `_categorize` helper, then
 wires the result into a `FallbackProvider`:
 
-- `CONTEXT_WINDOW` — re-raise immediately. The next provider has the same
-  context limit; falling back will fail the same way.
-- `RATELIMIT` and `TRANSIENT` — fall back.
-- `PERMANENT` (auth, 4xx bad request) — re-raise immediately.
+- `CONTEXT_WINDOW` — re-raise immediately. The conversation has to shrink; a
+  second provider with a similar limit will not help.
+- `RATELIMIT`, `TRANSIENT`, and `AUTH` — fall back.
+- `PERMANENT` (other 4xx, such as a bad request) — re-raise immediately.
 
 The `_categorize` heuristic inspects exception type, status code, and the
 error message text — context-window errors typically surface as 400s
@@ -37,6 +37,7 @@ class ErrorCategory(enum.Enum):
     RATELIMIT = "ratelimit"
     CONTEXT_WINDOW = "context_window"
     TRANSIENT = "transient"
+    AUTH = "auth"
     PERMANENT = "permanent"
 
 
@@ -52,7 +53,7 @@ _CONTEXT_WINDOW_HINTS = (
 def _categorize(error: Exception) -> ErrorCategory:
     if isinstance(error, openai.RateLimitError):
         return ErrorCategory.RATELIMIT
-    if isinstance(error, (httpx.ConnectError, httpx.ReadTimeout)):
+    if isinstance(error, (openai.APIConnectionError, httpx.ConnectError, httpx.ReadTimeout)):
         return ErrorCategory.TRANSIENT
 
     msg = str(error).lower()
@@ -63,6 +64,8 @@ def _categorize(error: Exception) -> ErrorCategory:
     if isinstance(status, int):
         if status == 400 and any(hint in msg for hint in _CONTEXT_WINDOW_HINTS):
             return ErrorCategory.CONTEXT_WINDOW
+        if status in (401, 403):
+            return ErrorCategory.AUTH
         if status == 429:
             return ErrorCategory.RATELIMIT
         if status >= 500:
@@ -75,7 +78,7 @@ def _categorize(error: Exception) -> ErrorCategory:
 class OpenAIProvider(Provider):
     def __init__(
         self,
-        model: str = "gpt-5",
+        model: str = "gpt-5.6-terra",
         max_tokens: int = 1024,
         api_key: str | None = None,
         base_url: str | None = None,
@@ -156,7 +159,7 @@ if __name__ == "__main__":
         print(f"{ok}  {label}: expected {expected.value}, got {actual.value}")
 
     # End-to-end smoke test against the real OpenAI provider.
-    provider = CategorizedFallbackProvider([OpenAIProvider(model="gpt-5")])
+    provider = CategorizedFallbackProvider([OpenAIProvider(model="gpt-5.6-terra")])
     msgs = [{"role": "user", "content": "Say hi in five words."}]
     for text in provider.stream(msgs, system="Be concise."):
         print(text, end="", flush=True)

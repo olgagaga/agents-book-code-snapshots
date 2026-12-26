@@ -22,7 +22,7 @@ dotenv.load_dotenv()
 
 API_KEY = os.getenv("ANTHROPIC_API_KEY")
 URL = "https://api.anthropic.com/v1/messages"
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 PROMPT = "Name three rivers on three different continents. One short sentence each."
 
 

@@ -21,7 +21,7 @@ import dotenv
 dotenv.load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 
 TEMPLATES_DIR = pathlib.Path(__file__).resolve().parent.parent / "core" / "templates"
 BOOTSTRAP_FILES = ["AGENTS.md", "persona.md", "instructions.md"]
@@ -46,11 +46,11 @@ def build_context_glob() -> str:
 def ask(system: str, prompt: str) -> str:
     response = client.messages.create(
         model=MODEL,
-        max_tokens=512,
+        max_tokens=4096,
         system=system,
         messages=[{"role": "user", "content": prompt}],
     )
-    return response.content[0].text
+    return "".join(block.text for block in response.content if block.type == "text")
 
 
 if __name__ == "__main__":

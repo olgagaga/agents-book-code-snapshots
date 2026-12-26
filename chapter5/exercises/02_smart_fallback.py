@@ -1,17 +1,16 @@
 """Exercise 2: Smarter FallbackProvider.
 
-The chapter version catches every `Exception` and falls back. In
-production you want to distinguish *retryable* errors (rate limits, 5xx,
-connection issues) from *non-retryable* ones (auth, 4xx bad-request) —
-the second class will fail on the next provider too, and trying it just
-adds latency to a guaranteed failure.
+The chapter version catches every `Exception` and falls back. In production
+it helps to separate failures that belong to one provider (rate limits, 5xx,
+connection issues, a rejected API key) from failures caused by the request
+itself (other 4xx errors). The next provider may well recover from the first
+kind; the second kind tends to fail everywhere, so it is raised at once.
 
-This version catches the specific SDK exceptions, falls back only on
-retryable errors, re-raises everything else immediately, and adds
-exponential backoff between attempts.
+This version falls back only on the first kind and adds exponential backoff
+between attempts.
 
-Test by setting `ANTHROPIC_API_KEY=bogus` (auth → re-raised immediately,
-no fallback) versus a real key (works on first try).
+Test with `ANTHROPIC_API_KEY=bogus` (falls through to the next provider) and
+with `AnthropicProvider(max_tokens=-1)` (raised immediately, no fallback).
 """
 
 import os
@@ -34,7 +33,7 @@ class Provider(ABC):
 
 
 class AnthropicProvider(Provider):
-    def __init__(self, model: str = "claude-opus-4-6", max_tokens: int = 1024):
+    def __init__(self, model: str = "claude-opus-5-6", max_tokens: int = 1024):
         self.model = model
         self.max_tokens = max_tokens
         self.client = anthropic.Anthropic()
@@ -53,7 +52,7 @@ class AnthropicProvider(Provider):
 class OpenAIProvider(Provider):
     def __init__(
         self,
-        model: str = "gpt-5",
+        model: str = "gpt-5.6-terra",
         max_tokens: int = 1024,
         api_key: str | None = None,
         base_url: str | None = None,
@@ -78,19 +77,20 @@ class OpenAIProvider(Provider):
                 yield chunk.choices[0].delta.content
 
 
-RETRYABLE_EXCEPTIONS: tuple[type[Exception], ...] = (
-    anthropic.RateLimitError,
-    openai.RateLimitError,
+FALLBACK_EXCEPTIONS: tuple[type[Exception], ...] = (
+    anthropic.APIConnectionError,
+    openai.APIConnectionError,
     httpx.ConnectError,
     httpx.ReadTimeout,
 )
+FALLBACK_STATUSES = {401, 403, 429}
 
 
-def _is_retryable(error: Exception) -> bool:
-    if isinstance(error, RETRYABLE_EXCEPTIONS):
+def _should_fall_back(error: Exception) -> bool:
+    if isinstance(error, FALLBACK_EXCEPTIONS):
         return True
     status = getattr(error, "status_code", None)
-    return isinstance(status, int) and status >= 500
+    return isinstance(status, int) and (status in FALLBACK_STATUSES or status >= 500)
 
 
 class SmartFallbackProvider(Provider):
@@ -113,7 +113,7 @@ class SmartFallbackProvider(Provider):
             except Exception as e:
                 if yielded_anything:
                     raise
-                if not _is_retryable(e):
+                if not _should_fall_back(e):
                     raise
                 last_error = e
                 if i + 1 < len(self.providers):
@@ -127,7 +127,7 @@ if __name__ == "__main__":
     if os.environ.get("ANTHROPIC_API_KEY"):
         chain.append(AnthropicProvider())
     if os.environ.get("OPENAI_API_KEY"):
-        chain.append(OpenAIProvider(model="gpt-5"))
+        chain.append(OpenAIProvider(model="gpt-5.6-terra"))
     if not chain:
         raise RuntimeError("Set ANTHROPIC_API_KEY and/or OPENAI_API_KEY in .env")
 

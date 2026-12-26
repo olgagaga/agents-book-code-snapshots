@@ -29,7 +29,7 @@ import dotenv
 
 dotenv.load_dotenv()
 client = anthropic.Anthropic()
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 
 HANDBOOK = (
     "The Westwind Project is a long-running internal initiative whose "
@@ -74,7 +74,7 @@ def stream_turn(
     chunks: list[str] = []
     with client.messages.stream(
         model=MODEL,
-        max_tokens=120,
+        max_tokens=4096,
         system=_system_with_cache(system_text),
         messages=_messages_with_cache(messages),
     ) as stream:

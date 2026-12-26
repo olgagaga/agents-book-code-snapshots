@@ -66,8 +66,8 @@ if __name__ == "__main__":
         raise RuntimeError("Set ANTHROPIC_API_KEY in .env")
 
     provider = RoutedProvider(
-        cheap=AnthropicProvider("claude-haiku-4-5"),
-        strong=AnthropicProvider("claude-opus-4-6"),
+        cheap=AnthropicProvider("claude-haiku-5-5"),
+        strong=AnthropicProvider("claude-opus-5-6"),
     )
 
     short = [{"role": "user", "content": "Say hi."}]

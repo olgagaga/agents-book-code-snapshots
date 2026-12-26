@@ -16,14 +16,14 @@ import dotenv
 dotenv.load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 PROMPT = "Explain the Krebs cycle in around 200 words."
 
 
 def llm_stream(prompt: str) -> Iterator[str]:
     with client.messages.stream(
         model=MODEL,
-        max_tokens=1024,
+        max_tokens=16000,
         messages=[{"role": "user", "content": prompt}],
     ) as stream:
         for text in stream.text_stream:
@@ -33,10 +33,10 @@ def llm_stream(prompt: str) -> Iterator[str]:
 def llm_blocking(prompt: str) -> str:
     response = client.messages.create(
         model=MODEL,
-        max_tokens=1024,
+        max_tokens=16000,
         messages=[{"role": "user", "content": prompt}],
     )
-    return response.content[0].text
+    return "".join(block.text for block in response.content if block.type == "text")
 
 
 def time_streaming() -> None:

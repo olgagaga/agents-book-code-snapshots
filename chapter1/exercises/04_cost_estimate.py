@@ -18,16 +18,16 @@ client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 # Illustrative rates in USD per million input tokens. Update from the
 # provider's pricing page; these are a snapshot, not a contract.
 INPUT_RATE_PER_MTOK = {
-    "claude-opus-4-6": 15.0,
-    "claude-sonnet-4-6": 3.0,
-    "claude-haiku-4-5": 1.0,
+    "claude-opus-5-6": 4.0,
+    "claude-sonnet-5-6": 2.0,
+    "claude-haiku-5-5": 0.1,
 }
 
 
 def cost_estimate(messages: list[dict], model: str) -> float:
     """Estimated USD cost of the input portion of one call."""
     n = client.messages.count_tokens(model=model, messages=messages).input_tokens
-    rate = INPUT_RATE_PER_MTOK.get(model, 5.0)
+    rate = INPUT_RATE_PER_MTOK.get(model, 4.0)
     return n * rate / 1_000_000
 
 

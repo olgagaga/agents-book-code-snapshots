@@ -18,7 +18,7 @@ import dotenv
 dotenv.load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 
 
 def one_turn(prompt: str) -> None:
@@ -26,7 +26,7 @@ def one_turn(prompt: str) -> None:
     print("a: ", end="", flush=True)
     with client.messages.stream(
         model=MODEL,
-        max_tokens=512,
+        max_tokens=4096,
         messages=[{"role": "user", "content": prompt}],
     ) as stream:
         for text in stream.text_stream:

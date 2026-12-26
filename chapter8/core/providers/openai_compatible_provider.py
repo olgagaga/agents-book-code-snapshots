@@ -10,14 +10,49 @@ from tools.base import Tool
 class OpenAIProvider(Provider):
     def __init__(
         self,
-        model: str = "gpt-5",
+        model: str = "gpt-5.6-terra",
         max_tokens: int = 16000,
         api_key: str | None = None,
         base_url: str | None = None,
+        reasoning_effort: str | None = None,
     ):
         self.model = model
         self.max_tokens = max_tokens
+        self.reasoning_effort = reasoning_effort
         self.client = OpenAI(api_key=api_key, base_url=base_url)
+        self._extra_content: dict[str, dict] = {}
+
+    def _to_openai_messages(self, messages: list[dict]) -> list[dict]:
+        out: list[dict] = []
+        for m in messages:
+            if m["role"] == "assistant" and m.get("tool_calls"):
+                tool_calls: list[dict] = []
+                for tc in m["tool_calls"]:
+                    entry: dict = {
+                        "id": tc["id"],
+                        "type": "function",
+                        "function": {
+                            "name": tc["name"],
+                            "arguments": json.dumps(tc["args"]),
+                        },
+                    }
+                    if tc["id"] in self._extra_content:
+                        entry["extra_content"] = self._extra_content[tc["id"]]
+                    tool_calls.append(entry)
+                out.append({
+                    "role": "assistant",
+                    "content": m["content"] or None,
+                    "tool_calls": tool_calls,
+                })
+            elif m["role"] == "tool":
+                out.append({
+                    "role": "tool",
+                    "tool_call_id": m["tool_call_id"],
+                    "content": m["content"],
+                })
+            else:
+                out.append({"role": m["role"], "content": m["content"]})
+        return out
 
     @staticmethod
     def _to_openai_tools(tools: list[Tool]) -> list[dict]:
@@ -40,7 +75,7 @@ class OpenAIProvider(Provider):
         oai_messages: list[dict] = []
         if system:
             oai_messages.append({"role": "system", "content": system})
-        oai_messages.extend(messages)
+        oai_messages.extend(self._to_openai_messages(messages))
 
         kwargs: dict = {
             "model": self.model,
@@ -50,6 +85,8 @@ class OpenAIProvider(Provider):
         }
         if tools:
             kwargs["tools"] = self._to_openai_tools(list(tools))
+        if self.reasoning_effort:
+            kwargs["reasoning_effort"] = self.reasoning_effort
 
         text_parts: list[str] = []
         partial: dict[int, dict] = {}
@@ -66,11 +103,18 @@ class OpenAIProvider(Provider):
                 slot = partial.setdefault(tc_delta.index, {"id": "", "name": "", "args": ""})
                 if tc_delta.id:
                     slot["id"] = tc_delta.id
+                extra = getattr(tc_delta, "extra_content", None)
+                if extra:
+                    slot["extra"] = extra
                 fn = tc_delta.function
                 if fn and fn.name:
                     slot["name"] = fn.name
                 if fn and fn.arguments:
                     slot["args"] += fn.arguments
+
+        for p in partial.values():
+            if p.get("extra"):
+                self._extra_content[p["id"]] = p["extra"]
 
         tool_calls = [
             ToolCall(id=p["id"], name=p["name"], args=json.loads(p["args"] or "{}"))

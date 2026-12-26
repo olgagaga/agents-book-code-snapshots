@@ -17,11 +17,12 @@ client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 def llm(messages: list[dict]) -> tuple[str, object]:
     response = client.messages.create(
-        model="claude-opus-4-6",
-        max_tokens=1024,
+        model="claude-opus-5-6",
+        max_tokens=16000,
         messages=messages,
     )
-    return response.content[0].text, response.usage
+    text = "".join(block.text for block in response.content if block.type == "text")
+    return text, response.usage
 
 
 def chat() -> None:

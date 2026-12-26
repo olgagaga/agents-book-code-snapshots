@@ -53,7 +53,7 @@ def _split_system(messages: list[dict]) -> tuple[str, list[dict]]:
 
 
 class AnthropicProvider(Provider):
-    def __init__(self, model: str = "claude-opus-4-6", max_tokens: int = 1024):
+    def __init__(self, model: str = "claude-opus-5-6", max_tokens: int = 1024):
         self.model = model
         self.max_tokens = max_tokens
         self.client = anthropic.Anthropic()

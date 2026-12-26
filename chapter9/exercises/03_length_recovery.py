@@ -26,7 +26,7 @@ To apply the patch to the real agent: in `agent/loop.py`, add a
 `agent_step`, and replace the fall-through branch with the dispatch
 below.
 
-Set `max_tokens=200` in the provider and ask for a 1,000-word essay
+Set `max_tokens=4096` in the provider and ask for a 1,000-word essay
 to see the recovery cycle in action.
 """
 

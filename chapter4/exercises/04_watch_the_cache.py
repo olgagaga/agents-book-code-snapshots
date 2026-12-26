@@ -16,7 +16,7 @@ import dotenv
 dotenv.load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 
 SMALL_SYSTEM = "You are a terse assistant. Answer in one sentence."
 
@@ -36,7 +36,7 @@ def turn(messages: list[dict], question: str) -> None:
     chunks: list[str] = []
     with client.messages.stream(
         model=MODEL,
-        max_tokens=200,
+        max_tokens=4096,
         system=SMALL_SYSTEM,
         cache_control={"type": "ephemeral"},
         messages=messages,

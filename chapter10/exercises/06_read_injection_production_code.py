@@ -38,12 +38,11 @@ ADOPT NOW:
 
 DEFER UNTIL NEEDED:
 
-(b) `_append_injected_messages` adjacent-user merging. The reason
-    nanobot needs this is structural: both Anthropic and OpenAI reject
-    conversations with two consecutive user messages. Our toy is safe
-    today because the heartbeat fires *after* assistant turns (between
-    iterations, after tool batches) — the message before an injection
-    is always assistant or tool. The moment we add a second injection
+(b) `_append_injected_messages` adjacent-user merging. Anthropic
+    merges consecutive user messages on its own, but some other
+    backends reject them, and nanobot supports many backends. Our toy
+    rarely produces the shape, because the heartbeat usually fires
+    after an assistant or tool message. The moment we add a second injection
     site that fires after a user message — say, a separate "system
     event" injection that the heartbeat drains right after a `cancel:`
     prefix sets the cancel flag — we will need this merging. Add it

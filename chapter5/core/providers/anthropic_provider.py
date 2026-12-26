@@ -8,7 +8,7 @@ from providers.base import Provider
 class AnthropicProvider(Provider):
     def __init__(
         self,
-        model: str = "claude-opus-4-6",
+        model: str = "claude-opus-5-6",
         max_tokens: int = 16000,
         api_key: str | None = None,
     ):

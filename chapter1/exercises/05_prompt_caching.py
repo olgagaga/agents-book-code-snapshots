@@ -21,7 +21,7 @@ import dotenv
 dotenv.load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 
 LONG_DOC = (
     "You are a research assistant. Below is the project handbook. "
@@ -41,12 +41,12 @@ SYSTEM = [
 def ask(question: str):
     response = client.messages.create(
         model=MODEL,
-        max_tokens=256,
+        max_tokens=4096,
         system=SYSTEM,
         messages=[{"role": "user", "content": question}],
     )
     print(f"q: {question}")
-    print(f"a: {response.content[0].text}")
+    print("a:", "".join(block.text for block in response.content if block.type == "text"))
     print(f"   usage: {response.usage}")
     print()
 

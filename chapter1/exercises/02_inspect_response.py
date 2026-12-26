@@ -1,8 +1,8 @@
 """Exercise 2: Inspect the response object.
 
-With adaptive thinking enabled, response.content is no longer a single
-text block. Print it raw to see what is actually there, and watch the
-token bill: thinking tokens count toward output usage.
+On a question that takes real work, response.content is no longer a
+single text block. Print it raw to see what is actually there, and watch
+the token bill: thinking tokens count toward output usage.
 """
 
 import os
@@ -14,10 +14,11 @@ dotenv.load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 response = client.messages.create(
-    model="claude-opus-4-6",
-    max_tokens=2048,
-    thinking={"type": "adaptive"},
-    messages=[{"role": "user", "content": "Think briefly before answering: what is 17 * 23?"}],
+    model="claude-opus-5-6",
+    max_tokens=16000,
+    thinking={"type": "adaptive", "display": "summarized"},
+    output_config={"effort": "high"},
+    messages=[{"role": "user", "content": "How many positive integers below 1000 are divisible by 7 but contain no digit 7?"}],
 )
 
 print("--- response.content ---")

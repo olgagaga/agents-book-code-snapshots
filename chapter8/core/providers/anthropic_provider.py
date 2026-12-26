@@ -10,7 +10,7 @@ from tools.base import Tool
 class AnthropicProvider(Provider):
     def __init__(
         self,
-        model: str = "claude-opus-4-6",
+        model: str = "claude-opus-5-6",
         max_tokens: int = 16000,
         api_key: str | None = None,
     ):
@@ -26,7 +26,7 @@ class AnthropicProvider(Provider):
                 out.append({"role": "user", "content": m["content"]})
             elif m["role"] == "assistant":
                 blocks: list[dict] = []
-                if m.get("content"):
+                if m["content"].strip():
                     blocks.append({"type": "text", "text": m["content"]})
                 for tc in m.get("tool_calls", []):
                     blocks.append({
@@ -35,7 +35,8 @@ class AnthropicProvider(Provider):
                         "name": tc["name"],
                         "input": tc["args"],
                     })
-                out.append({"role": "assistant", "content": blocks})
+                if blocks:
+                    out.append({"role": "assistant", "content": blocks})
             elif m["role"] == "tool":
                 out.append({"role": "user", "content": [{
                     "type": "tool_result",

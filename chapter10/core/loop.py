@@ -99,7 +99,8 @@ def agent_step(
     on_text_delta: Callable[[str], None] | None = None,
     get_injections: Callable[[], list[str]] | None = None,
 ) -> str:
-    messages.append({"role": "user", "content": user_message})
+    user_turn = {"role": "user", "content": user_message}
+    messages.append(user_turn)
 
     try:
         for _ in range(MAX_ITERATIONS):
@@ -136,15 +137,26 @@ def agent_step(
 
             final_text = reply.text
             note = _STOP_REASON_NOTES.get(reply.stop_reason)
+            if note is None and reply.stop_reason != "end_turn":
+                note = f"[stopped: {reply.stop_reason}]"
             if note:
-                final_text = f"{final_text}\n\n{note}" if final_text else note
-            elif reply.stop_reason != "end_turn":
-                final_text = f"{final_text}\n\n[stopped: {reply.stop_reason}]"
+                if final_text:
+                    note = f"\n\n{note}"
+                final_text += note
+                if on_text_delta:
+                    on_text_delta(note)
+
+            if reply.stop_reason == "refusal":
+                while messages.pop() is not user_turn:
+                    pass
+                return final_text
 
             messages.append({"role": "assistant", "content": final_text})
             return final_text
 
         messages.append({"role": "assistant", "content": MAX_ITERATIONS_NOTE})
+        if on_text_delta:
+            on_text_delta(MAX_ITERATIONS_NOTE)
         return MAX_ITERATIONS_NOTE
     except KeyboardInterrupt:
         _backfill_orphan_tool_results(messages)

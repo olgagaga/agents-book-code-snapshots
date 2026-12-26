@@ -34,7 +34,7 @@ import dotenv
 
 dotenv.load_dotenv()
 client = anthropic.Anthropic()
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 
 MAX_ITERATIONS = 10
 
@@ -61,7 +61,7 @@ When you have nothing left to do, reply with a normal text answer to the user. N
 
 def _stream(messages: list[dict], system: str = "") -> Iterator[str]:
     with client.messages.stream(
-        model=MODEL, max_tokens=1024, system=system, messages=messages,
+        model=MODEL, max_tokens=16000, system=system, messages=messages,
     ) as stream:
         for text in stream.text_stream:
             yield text

@@ -24,7 +24,7 @@ import dotenv
 dotenv.load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-MODEL = "claude-opus-4-6"
+MODEL = "claude-opus-5-6"
 
 HANDBOOK = (
     "The Westwind Project is a long-running internal initiative whose "
@@ -60,7 +60,7 @@ def turn(messages: list[dict], question: str, turn_idx: int) -> None:
     chunks: list[str] = []
     with client.messages.stream(
         model=MODEL,
-        max_tokens=120,
+        max_tokens=4096,
         system=SYSTEM,
         messages=messages,
     ) as stream:

@@ -12,8 +12,8 @@ client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 def llm(messages: list[dict], system: str = "") -> Iterator[str]:
     """Stream the model's reply, yielding text deltas as they arrive."""
     with client.messages.stream(
-        model="claude-opus-4-6",
-        max_tokens=1024,
+        model="claude-opus-5-6",
+        max_tokens=16000,
         system=system,
         cache_control={"type": "ephemeral"},
         messages=messages,

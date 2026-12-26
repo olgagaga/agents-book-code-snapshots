@@ -15,10 +15,10 @@ chain: list[Provider] = []
 if os.environ.get("ANTHROPIC_API_KEY"):
     chain.append(AnthropicProvider())
 if os.environ.get("OPENAI_API_KEY"):
-    chain.append(OpenAIProvider(model="gpt-5"))
+    chain.append(OpenAIProvider(model="gpt-5.6-terra", reasoning_effort="none"))
 if os.environ.get("GEMINI_API_KEY"):
     chain.append(OpenAIProvider(
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         api_key=os.environ["GEMINI_API_KEY"],
         base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
     ))

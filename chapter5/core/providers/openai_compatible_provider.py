@@ -8,7 +8,7 @@ from providers.base import Provider
 class OpenAIProvider(Provider):
     def __init__(
         self,
-        model: str = "gpt-5",
+        model: str = "gpt-5.6-terra",
         max_tokens: int = 16000,
         api_key: str | None = None,
         base_url: str | None = None,

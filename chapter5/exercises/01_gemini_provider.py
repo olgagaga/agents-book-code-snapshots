@@ -34,7 +34,7 @@ class Provider(ABC):
 class GeminiProvider(Provider):
     def __init__(
         self,
-        model: str = "gemini-2.5-flash-lite",
+        model: str = "gemini-3.5-flash-lite",
         max_output_tokens: int = 16000,
         api_key: str | None = None,
     ):

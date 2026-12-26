@@ -1,29 +1,17 @@
-"""Exercise 6 (stretch): Port `FallbackProvider` to the new shape.
+"""Exercise 6 (stretch): Test the mid-stream guard in `FallbackProvider`.
 
-Chapter 5's `FallbackProvider.stream` yielded text chunks; Chapter 7's
-abstract `Provider.call` returns a `Reply` and streams text through an
-`on_text_delta` callback along the way. The port is small but has one
-subtle piece: the mid-stream guard.
+The chapter's `FallbackProvider` moves on to the next provider when one fails,
+unless that provider has already streamed text to the user. The second case
+only happens when a connection drops halfway through an answer, so it is hard
+to provoke against a real API. Three scripted fakes make every path
+reproducible without a key:
 
-The guarantee Chapter 5 established was that once a provider has streamed
-*any* text to the caller, a later exception in that same call must
-propagate rather than silently retry against the next provider — otherwise
-the user would see a partial answer, then a second, contradictory full
-answer pasted after it. In Chapter 5 the guard was a boolean flag set
-inside the yielding loop. Here the streaming is invisible to us (it
-happens inside the inner provider's `call`), so we wrap the user's
-`on_text_delta` in a closure that flips a `streamed` flag before
-forwarding the delta. The outer `try/except` then reads the flag to decide
-whether to re-raise or move on.
+  - `_FailsImmediately` raises before producing any output.
+  - `_FailsMidStream` streams a few characters, then raises.
+  - `_Succeeds` streams its text and returns a matching `Reply`.
 
-To verify: run the agent with a bogus `ANTHROPIC_API_KEY` set. Anthropic
-auth fails before any byte is streamed, so `FallbackProvider` moves on to
-`OpenAIProvider` silently and the user sees a normal answer:
-
-    ANTHROPIC_API_KEY=bogus uv run main.py
-
-Below is the ported provider plus deterministic tests using scripted fake
-providers — no API calls required.
+`FallbackProvider` and the dataclasses are copied here so the file runs on its
+own; in the agent, import them from `providers` and `tools` instead.
 """
 
 from dataclasses import dataclass, field

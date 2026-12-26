@@ -14,16 +14,16 @@ dotenv.load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 PROMPT = "Without searching the web, what model are you?"
-MODELS = ["claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-4-5"]
+MODELS = ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]
 
 
 def ask(model: str, prompt: str) -> str:
     response = client.messages.create(
         model=model,
-        max_tokens=512,
+        max_tokens=4096,
         messages=[{"role": "user", "content": prompt}],
     )
-    return response.content[0].text
+    return "".join(block.text for block in response.content if block.type == "text")
 
 
 if __name__ == "__main__":

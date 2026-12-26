@@ -1,29 +1,16 @@
 """Exercise 4: `tool_choice`.
 
-Both Anthropic and OpenAI let the caller force or forbid tool use via a
-`tool_choice` parameter [1][2]. We add an optional `tool_choice` argument
-to `Provider.call`, pick Anthropic's shape as the canonical one (it's a
-small dict that survives a one-line translation), and use the new control
-to write a one-shot helper that forces a `now` call and returns the result
-string directly.
+`tool_choice` controls whether the model may call tools. We add it to
+`Provider.call` with three kinds of value:
 
-Canonical shape (Anthropic-style):
+    "auto"        -> the model decides (default)
+    "none"        -> no tool calls
+    "now"         -> any other string names the tool we want called
 
-    {"type": "auto"}                     -> model decides (default)
-    {"type": "any"}                      -> must call SOME tool
-    {"type": "tool", "name": "now"}      -> must call THIS specific tool
-
-OpenAI's equivalents:
-
-    "auto"
-    "required"
-    {"type": "function", "function": {"name": "now"}}
-
-The translation is six lines inside `OpenAIProvider`. Apply the matching
-patches to `agent/providers/{base,anthropic_provider,openai_compatible_provider}.py`.
-
-[1] https://platform.claude.com/docs/en/build-with-claude/tool-use
-[2] https://platform.openai.com/docs/guides/function-calling
+OpenAI can force a named call. Current Claude models reject a forced call
+with a 400 error, so the Anthropic provider asks for it in the system
+prompt instead. A request can be ignored, so the one-shot helper checks
+that the call was made and tries again if it was not.
 """
 
 import os
@@ -48,17 +35,10 @@ from providers.base import Provider, Reply, ToolCall
 from tools.base import Tool
 
 
-def _to_openai_tool_choice(tc: dict | None) -> str | dict | None:
-    """Translate an Anthropic-shape tool_choice into OpenAI's shape."""
-    if tc is None:
-        return None
-    if tc["type"] == "auto":
-        return "auto"
-    if tc["type"] == "any":
-        return "required"
-    if tc["type"] == "tool":
-        return {"type": "function", "function": {"name": tc["name"]}}
-    raise ValueError(f"unknown tool_choice shape: {tc!r}")
+def _to_openai_tool_choice(tool_choice: str) -> str | dict:
+    if tool_choice in ("auto", "none"):
+        return tool_choice
+    return {"type": "function", "function": {"name": tool_choice}}
 
 
 class AnthropicProviderWithChoice(Provider):
@@ -67,7 +47,7 @@ class AnthropicProviderWithChoice(Provider):
     Only the lines that changed from the chapter version are annotated.
     """
 
-    def __init__(self, model: str = "claude-opus-4-6", max_tokens: int = 16000):
+    def __init__(self, model: str = "claude-opus-5-6", max_tokens: int = 16000):
         self.model = model
         self.max_tokens = max_tokens
         self.client = anthropic.Anthropic()
@@ -83,19 +63,21 @@ class AnthropicProviderWithChoice(Provider):
         system: str = "",
         tools: list[Tool] = (),
         on_text_delta: Callable[[str], None] | None = None,
-        tool_choice: dict | None = None,  # <-- new
+        tool_choice: str | None = None,  # <-- new
     ) -> Reply:
         kwargs: dict = {
             "model": self.model,
             "max_tokens": self.max_tokens,
             "messages": messages,
         }
+        if tool_choice in ("auto", "none"):
+            kwargs["tool_choice"] = {"type": tool_choice}
+        elif tool_choice is not None:  # <-- ask, since forcing is rejected
+            system = f"{system}\n\nAnswer by calling the `{tool_choice}` tool.".strip()
         if system:
             kwargs["system"] = system
         if tools:
             kwargs["tools"] = self._to_anthropic_tools(list(tools))
-        if tool_choice is not None:
-            kwargs["tool_choice"] = tool_choice  # <-- passed through as-is
 
         text_parts: list[str] = []
         tc_by_index: dict[int, ToolCall] = {}
@@ -126,7 +108,7 @@ class AnthropicProviderWithChoice(Provider):
 class OpenAIProviderWithChoice(Provider):
     def __init__(
         self,
-        model: str = "gpt-5",
+        model: str = "gpt-5.6-terra",
         max_tokens: int = 16000,
         api_key: str | None = None,
         base_url: str | None = None,
@@ -148,7 +130,7 @@ class OpenAIProviderWithChoice(Provider):
         system: str = "",
         tools: list[Tool] = (),
         on_text_delta: Callable[[str], None] | None = None,
-        tool_choice: dict | None = None,  # <-- new
+        tool_choice: str | None = None,  # <-- new
     ) -> Reply:
         oai_messages: list[dict] = []
         if system:
@@ -159,6 +141,7 @@ class OpenAIProviderWithChoice(Provider):
             "max_completion_tokens": self.max_tokens,
             "messages": oai_messages,
             "stream": True,
+            "reasoning_effort": "none",  # required for tools on this endpoint
         }
         if tools:
             kwargs["tools"] = self._to_openai_tools(list(tools))
@@ -205,20 +188,20 @@ NOW_TOOL = Tool(
 )
 
 
-def what_time_is_it(provider) -> str:
-    """One-shot helper: force a `now` call and run the tool locally.
+def what_time_is_it(provider, attempts: int = 3) -> str:
+    """One-shot helper: request a `now` call and run the tool locally.
 
-    Skips the agent loop entirely. We force the model to emit exactly the
-    tool call we want, then run the tool ourselves and return its result.
-    No second model round-trip; no risk of the model deciding to chat.
+    Skips the agent loop entirely, so there is no second model round-trip.
     """
-    reply = provider.call(
-        messages=[{"role": "user", "content": "what time is it?"}],
-        tools=[NOW_TOOL],
-        tool_choice={"type": "tool", "name": "now"},
-    )
-    assert reply.tool_calls, "tool_choice should have forced a call"
-    return NOW_TOOL.run(reply.tool_calls[0].args)
+    for _ in range(attempts):
+        reply = provider.call(
+            messages=[{"role": "user", "content": "what time is it?"}],
+            tools=[NOW_TOOL],
+            tool_choice="now",
+        )
+        if reply.tool_calls:
+            return NOW_TOOL.run(reply.tool_calls[0].args)
+    raise RuntimeError(f"no `now` call after {attempts} attempts")
 
 
 if __name__ == "__main__":
